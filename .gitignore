@@ -1,0 +1,18 @@
+# Environment & secrets
+.env
+.env.save
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+env/
+
+# Output files
+output/
+
+# OS
+.DS_Store
