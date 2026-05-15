@@ -258,7 +258,7 @@ def _hype_scale(score: float, label: str) -> Drawing:
     segments = [
         (0,  25, HexColor("#bdc3c7"), "NONE"),
         (25, 50, HexColor("#7f8c8d"), "LOW"),
-        (50, 75, HexColor("#2980b9"), "MOD."),
+        (50, 75, HexColor("#2980b9"), "MODERATE"),
         (75, 100, HexColor("#8e44ad"), "HIGH"),
     ]
     for start, end, color, lbl in segments:
