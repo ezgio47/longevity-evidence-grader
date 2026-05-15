@@ -48,10 +48,10 @@ def analyse_social_media(social_results: List[Dict]) -> Dict:
 
 
 def _hype_label(score: float) -> str:
-    if score >= 75:
+    if score > 75:
         return "HIGH"
-    if score >= 50:
+    if score > 50:
         return "MODERATE"
-    if score >= 25:
+    if score > 25:
         return "LOW"
     return "NONE"
