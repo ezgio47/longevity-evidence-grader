@@ -265,8 +265,9 @@ def _hype_scale(score: float, label: str) -> Drawing:
         x = (start / 100) * w
         seg_w = ((end - start) / 100) * w
         d.add(Rect(x, track_y, seg_w, track_h, fillColor=color, strokeColor=None))
-        d.add(String(x + seg_w / 2, track_y + 3, lbl, fontName="Helvetica",
-                     fontSize=6.5, fillColor=white, textAnchor="middle"))
+        if lbl == label:
+            d.add(String(x + seg_w / 2, track_y + 3, lbl, fontName="Helvetica-Bold",
+                         fontSize=6.5, fillColor=white, textAnchor="middle"))
 
     marker_x = max(4, min(w - 4, (score / 100) * w))
     d.add(Rect(marker_x - 4, track_y - 5, 8, track_h + 10,
