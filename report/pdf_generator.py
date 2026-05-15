@@ -191,26 +191,16 @@ def _evidence_chart(level_counts: Dict[int, int]) -> Drawing:
     return d
 
 
-# ── Donut chart + legend ──────────────────────────────────────────────────────
-def _donut_chart(level_counts: Dict[int, int]) -> Drawing:
+# ── Donut chart (pie only, no legend) ────────────────────────────────────────
+def _donut_only(level_counts: Dict[int, int]) -> Drawing:
     data = [(lvl, level_counts.get(lvl, 0))
             for lvl in range(1, 7) if level_counts.get(lvl, 0) > 0]
-
-    legend_row_h = 13
-    legend_h = len(data) * legend_row_h + 4 if data else 0
-    donut_h = 120
-    gap = 6
-    total_h = donut_h + gap + legend_h
-    d = Drawing(130, total_h)
-
+    d = Drawing(130, 120)
     if not data:
         return d
-
-    # Donut positioned above the legend
-    pie_y = legend_h + gap
     pie = Pie()
     pie.x = 15
-    pie.y = pie_y
+    pie.y = 10
     pie.width = 100
     pie.height = 100
     pie.data = [count for _, count in data]
@@ -223,25 +213,40 @@ def _donut_chart(level_counts: Dict[int, int]) -> Drawing:
         pie.slices[i].strokeWidth = 1.5
         pie.slices[i].popout = 0
     d.add(pie)
-
-    # Center text — consistent sizing (no huge number)
-    cx = 65
-    cy = pie_y + 50
+    cx, cy = 65, 60
     levels_used = len(data)
     d.add(String(cx, cy + 4, str(levels_used), fontName="Helvetica-Bold",
                  fontSize=11, fillColor=C_PRIMARY, textAnchor="middle"))
     d.add(String(cx, cy - 8, "/ 6 levels", fontName="Helvetica", fontSize=7,
                  fillColor=C_MID, textAnchor="middle"))
-
-    # Legend below donut — L1 at top, L6 at bottom
-    n = len(data)
-    for i, (lvl, count) in enumerate(data):
-        y = (n - 1 - i) * legend_row_h + 2
-        d.add(Rect(2, y, 8, 8, fillColor=LEVEL_COLOURS[lvl], strokeColor=None))
-        label = _CHART_LABELS.get(lvl, f"L{lvl}")
-        d.add(String(14, y + 1, f"L{lvl}  {label} ({count})", fontName="Helvetica",
-                     fontSize=6, fillColor=C_PRIMARY))
     return d
+
+
+# ── Donut legend table ────────────────────────────────────────────────────────
+def _donut_legend_table(level_counts: Dict[int, int], styles) -> Table:
+    data = [(lvl, level_counts.get(lvl, 0))
+            for lvl in range(1, 7) if level_counts.get(lvl, 0) > 0]
+    if not data:
+        return Table([[Paragraph("", styles["Small"])]])
+    rows = []
+    style_cmds = [
+        ("VALIGN",       (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING",   (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 3),
+    ]
+    for i, (lvl, count) in enumerate(data):
+        label = _CHART_LABELS.get(lvl, f"L{lvl}")
+        rows.append([
+            Paragraph(f"<b>L{lvl}</b>", styles["Small"]),
+            Paragraph(f"{label} ({count})", styles["Small"]),
+        ])
+        style_cmds.append(("BACKGROUND", (0, i), (0, i), LEVEL_COLOURS[lvl]))
+        style_cmds.append(("TEXTCOLOR",  (0, i), (0, i), white))
+    t = Table(rows, colWidths=[0.8 * cm, 4.2 * cm])
+    t.setStyle(TableStyle(style_cmds))
+    return t
 
 
 # ── Hype scale ────────────────────────────────────────────────────────────────
@@ -475,48 +480,47 @@ def generate_pdf(state: Dict, output_dir: str = "output") -> str:
             styles,
         ))
 
-    # ── 2. CLINICAL GAP ANALYSIS ──────────────────────────────────────────────
-    gap_bullets: List = []
-    for gap in gaps:
-        gap_bullets.append(Paragraph(f"&bull; {gap}", styles["BulletBody"]))
-    if not gap_bullets:
-        gap_bullets = [Paragraph("No critical evidence gaps identified.", styles["Body"])]
-
-    # Donut LEFT (centered) — bullets RIGHT
-    gap_inner = Table(
-        [[_donut_chart(level_counts), Spacer(0.4 * cm, 1), gap_bullets]],
-        colWidths=[4.6 * cm, 0.4 * cm, INNER_W - 5.0 * cm],
-    )
-    gap_inner.setStyle(TableStyle([
-        ("VALIGN",       (0, 0), (-1, -1), "TOP"),
-        ("VALIGN",       (0, 0), (0, 0),   "MIDDLE"),
-        ("LEFTPADDING",  (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING",   (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING",(0, 0), (-1, -1), 0),
-    ]))
-    gap_content: List = [gap_inner]
-    extra_gap = report_secs.get("CLINICAL GAP ANALYSIS", "").strip()
-    if extra_gap:
-        gap_content += [Spacer(1, 0.15 * cm)] + _render_text(extra_gap, styles)
-    story.extend(_card_section("CLINICAL GAP ANALYSIS", gap_content, styles))
-
-    # ── 3. SOCIAL-HYPE CONTEXT ────────────────────────────────────────────────
-    if social_media_summary.get("post_count", 0) > 0:
-        story.extend(_card_section(
-            "SOCIAL-HYPE CONTEXT",
-            _social_media_section(social_media_summary, styles),
-            styles,
-            color=HexColor("#922b21"),
-        ))
-
-    # ── 4. CRITICAL LIMITATIONS ───────────────────────────────────────────────
+    # ── 2. CRITICAL LIMITATIONS (early — fills page 1 space) ─────────────────
     story.extend(_card_section(
         "CRITICAL LIMITATIONS",
         _critical_limitations_section(report_secs.get("CRITICAL LIMITATIONS", ""), styles),
         styles,
         color=C_DANGER,
     ))
+
+    # ── 3. CLINICAL GAP ANALYSIS ──────────────────────────────────────────────
+    gap_bullets: List = []
+    for gap in gaps:
+        gap_bullets.append(Paragraph(f"&bull; {gap}", styles["BulletBody"]))
+    if not gap_bullets:
+        gap_bullets = [Paragraph("No critical evidence gaps identified.", styles["Body"])]
+
+    # Top row: donut LEFT | legend RIGHT — bullets + text below full width
+    donut_legend_row = Table(
+        [[_donut_only(level_counts), _donut_legend_table(level_counts, styles)]],
+        colWidths=[4.6 * cm, INNER_W - 4.6 * cm],
+    )
+    donut_legend_row.setStyle(TableStyle([
+        ("VALIGN",       (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING",   (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 0),
+    ]))
+    gap_content: List = [donut_legend_row, Spacer(1, 0.2 * cm)] + gap_bullets
+    extra_gap = report_secs.get("CLINICAL GAP ANALYSIS", "").strip()
+    if extra_gap:
+        gap_content += [Spacer(1, 0.15 * cm)] + _render_text(extra_gap, styles)
+    story.extend(_card_section("CLINICAL GAP ANALYSIS", gap_content, styles))
+
+    # ── 4. SOCIAL-HYPE CONTEXT ────────────────────────────────────────────────
+    if social_media_summary.get("post_count", 0) > 0:
+        story.extend(_card_section(
+            "SOCIAL-HYPE CONTEXT",
+            _social_media_section(social_media_summary, styles),
+            styles,
+            color=C_PRIMARY,
+        ))
 
     # ── Disclaimer ────────────────────────────────────────────────────────────
     story.append(Spacer(1, 0.4 * cm))
