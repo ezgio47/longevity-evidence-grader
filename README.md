@@ -69,7 +69,7 @@ Maximum contributions: L1=40pt, L2=30pt, L3=15pt, L4=8pt, L5=5pt, L6=2pt
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/longevity-evidence-grader.git
+git clone https://github.com/ezgio47/longevity-evidence-grader.git
 cd longevity-evidence-grader
 ```
 
